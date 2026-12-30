@@ -246,6 +246,11 @@ actor and the distance to the camera.
 - **Turkeys / creatures:** `"turkeys": [{"id", "at": [x, y, yaw] | actor, "walk": [["w4", x, y]], "speed",
   "pecks": ["w9"], "z", "trail": actor}]`. Verbs `turkey` (the person poofs into it) and `unturkey` (they pop back).
   `trail` glues the creature to an actor's path, which is how the hook's poof-mid-sprint works.
+- **Drone shots:** `{"at": "w4", "on": ["leo", "dad"], "size": "drone", "el": [58, 32], "dist": [24, 14], "az": [-35, 20]}`
+  glides from high above. Each pair is start -> end: `el` = degrees looking down, `dist` = studs away, `az` = side
+  (0 = the front). Far -> near swoops in; near -> far flies up and away (endings, goodbyes). `"follow": true` chases a
+  runner or a bike. Ceilings open by themselves. Portrait is narrow: people 9-10 studs apart need `dist` 25 or more.
+  Number signs tilt up to the drone. Use 3-6 per video, each under 2 s.
 - **Spot shots:** `"on": {"x", "y", "yaw"}` frames a place or creature (an invisible stand-in). Spot shots are never
   "close".
 - **Box props:** `"props": [{"pos", "size", "color"}]` (pizza box, mug, homework).

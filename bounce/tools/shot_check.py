@@ -197,6 +197,8 @@ def check(S, fps=12):
             others = [a for a in cast if a is not subj]
             for t in (min(t1 - 0.02, t0 + 0.15), (t0 + t1) / 2):
                 for m in _shot_problems(S, t, cam, subj, others):
+                    if info.get("drone") and m.startswith(("TINY", "BACK")):
+                        continue                # seen from high above on purpose
                     if len(subs) > 1 and m.startswith(("TINY", "EDGE: %s's head is at" % subj.name)):
                         continue                # group shots: size/edge judged on the group, not each member
                     key = (m.split(":")[0], subj.name, m.split(" ")[1])

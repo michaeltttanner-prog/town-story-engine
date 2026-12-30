@@ -492,6 +492,35 @@ def shot(S, t, subject, size="medium", height="chest", az=0.0, move="push", amou
                 follow, lead, start, fg)
 
 
+def drone(S, t, subject, dur, el=(58.0, 32.0), dist=(24.0, 14.0), az=(-35.0, 20.0), z=1.6, fov=50.0, bank=3.0,
+          follow=False):
+    """Drone shot: hard cut at t to a camera high above `subject` (actor, prop or list) that glides for `dur`
+    seconds. Each pair is (start, end): el = degrees looking down, dist = studs away, az = world orbit angle
+    (0 = the +y side the actors face). Far -> near swoops in; near -> far flies up and away. follow: chases the
+    first actor from above. `bank` rolls the camera a little into the orbit. Returns the new Camera."""
+    prepare(S)
+    subs = list(subject) if isinstance(subject, (list, tuple)) else [subject]
+    heads = [points(s, t)[1] for s in subs]
+    x = sum(h[0] for h in heads) / len(heads)
+    y = sum(h[1] for h in heads) / len(heads)
+    lead = subs[0] if follow and _is_actor(subs[0]) else None
+    if lead is not None:
+        x, y = x - lead.value("root.x", t), y - lead.value("root.y", t)
+    turn = 1.0 if az[1] >= az[0] else -1.0
+    cam = S.cut(t, tx=x, ty=y, tz=z, fov=fov, el=el[0], dist=dist[0], az=az[0], roll=0.0)
+    n = 12
+    for k in range(1, n + 1):                        # opens fast, then keeps gliding: never stops dead
+        u = k / n
+        g = 0.55 * u + 0.45 * (1 - (1 - u) ** 2.5)
+        cam.key(t + dur * u, "linear", el=el[0] + (el[1] - el[0]) * g, dist=dist[0] + (dist[1] - dist[0]) * g,
+                az=az[0] + (az[1] - az[0]) * g, roll=turn * bank * math.sin(math.pi * u))
+    if lead is not None:
+        cam.follow(lead, lag=0.06)
+    rig(cam)
+    cam.info = dict(subjects=[s for s in subs if _is_actor(s)], kind="drone", size="drone", drone=True, el=tuple(el))
+    return cam
+
+
 def ots(S, t, subject, over, side="right", size=0.30, fov=55.0, height=None, move="push", amount=None,
         drift=None, **kw):
     """Over-the-shoulder (V3 S6/S10, V3 S9): the camera sits behind `over`'s shoulder at shoulder height and

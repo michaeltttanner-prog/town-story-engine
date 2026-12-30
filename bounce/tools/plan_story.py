@@ -31,6 +31,8 @@ drop (height: falls out of the sky, impact at "at"), sink (to/by, slam), pop (ou
 help_up (target), jump (dx, dy, height), hop, pose (pose, face), look (turn, nod), nod, shock, wave (side),
 point (xy), face (face), turn (yaw), alive (until), hide, show, sfx (name, gain), hold (item), sit (on), stand,
 lie, sleep (on: bed), eat (item, until), ride (to, until), give (to, item). See STORY_PIPELINE "Using the set".
+Drone shot: {"at": "w4", "on": ["leo", "dad"], "size": "drone", "el": [58, 32], "dist": [24, 14], "az": [-35, 20]}
+(start, end of the glide; "follow": true chases a runner or a bike from above).
 Actors with no actions in a beat stay alive (breathing). Shots: omitted -> automatic coverage (a cut every
 <= 2.2 s, size/angle variety, follow on walkers, a low kick shot on every fall, a punch on reactions).
 """
@@ -876,6 +878,11 @@ def build_beat(plan, i):
             subj_list = subj if isinstance(subj, list) else [subj]
             others = [x for x in actors.values() if x not in subj_list]
             c = None
+            if sh.get("size") == "drone":            # high gliding camera: {"size": "drone", "el", "dist", "az": [a, b]}
+                later = [at(o.get("at", 0.0)) for o in b["shots"] if at(o.get("at", 0.0)) > t + 0.05]
+                c = C.drone(S, t, subj, min(later + [dur]) - t, follow=sh.get("follow", False),
+                            **{k: sh[k] for k in ("el", "dist", "az", "z", "fov", "bank") if k in sh})
+                continue
             base_az = sh.get("az", 0)
             for daz in (0, 45, -45, 90, -90, 135, -135):      # auto-rotate until no cast member blocks the lens
                 c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
@@ -896,7 +903,19 @@ def build_beat(plan, i):
                 C.punch(c, at(sh["punch"]), sh.get("punch_amount", 0.13))
     else:
         _auto_shots(S, i, group, falls, walkers, reactions, dur)
+    lean = [(tc, _drone_lean(cam)) for tc, cam in sorted(S.cuts, key=lambda c: c[0])]
+    if any(deg for _t, deg in lean):                 # number signs tilt up so a drone shot can read them
+        for pr in S.props:
+            if pr.get("kind") == "sign":
+                pr["lean"] = lean
     return S
+
+
+def _drone_lean(cam):
+    """Degrees a floating sign tilts back for this camera: most of a drone shot's average look-down angle."""
+    if not (getattr(cam, "info", None) or {}).get("drone"):
+        return 0.0
+    return 0.8 * sum(cam.info["el"]) / 2
 
 
 def _blocked(S, t, others, samples=(0.05, 0.5)):
