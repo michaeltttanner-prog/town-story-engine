@@ -1228,13 +1228,20 @@ def _sign(p, fps):
     rim = box("sign_rim", (0, -0.03, 0), (w + 0.3, 0.2, 1.7 * sz + 0.3), emit_mat("sign_rim", p.get("color", "#facc15"), 1.5),
               bevel=0.4)
     rim.parent = root
-    t = sets_school.text(txt, (0, 0.2, -0.45 * sz), 1.15 * sz, "#ffffff", emit=2.5)
+    t = sets_school.text(txt, (0, 0.2, 0.0), 1.15 * sz, "#ffffff", emit=2.5)
     t.parent = root
     root.location = (x, y, z)
     s0 = p.get("show", 0.0)
     for (tt, sc) in ((max(0.0, s0 - 0.01), 0.001), (s0, 0.2), (s0 + 0.12, 1.2), (s0 + 0.22, 1.0)):
         root.scale = (sc, sc, sc)
         root.keyframe_insert("scale", frame=int(round(tt * fps)) + 1)
+    now = 0.0
+    for (tt, deg) in p.get("lean", []):              # tilted up to a drone camera, switched on the cut
+        f = int(math.ceil(tt * fps - 1e-6)) + 1
+        for (ff, v) in ((f - 1, now), (f, deg)):
+            root.rotation_euler = (math.radians(v), 0, 0)
+            root.keyframe_insert("rotation_euler", frame=ff)
+        now = deg
     return root
 
 
