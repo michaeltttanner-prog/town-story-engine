@@ -334,6 +334,32 @@ def _bug_update(name, st, vis, t_now):
 
 # holes: anyone below the floor stands in a visible pit (dark hole + cracked rim chunks) that follows them
 HOLES = {}
+HOLE_DEPTH_MIN = 0.28   # studs below the floor before a pit shows: a running foot dips up to ~0.23 for a frame
+
+
+def _hole_depth(st):
+    """How far a character has really sunk. Sitting on the floor also lowers the body (legs folded forward,
+    hips about 1.5 studs down): that part is not sinking."""
+    bend = min(abs(st.get("joints", {}).get(leg, (0.0,))[0]) for leg in ("Left Leg", "Right Leg"))
+    return -st["loc"][2] - 1.5 * (1.0 - max(0.0, math.cos(min(bend, math.pi / 2))))
+
+
+def _sunk_frames(aname):
+    """Frame indexes where this character stands in a pit. A dip shorter than 0.25 s (the crouch before a jump,
+    a landing) is not a pit, unless it touches the start or end of the scene."""
+    keep, run = set(), []
+    for i in range(len(frames) + 1):
+        st = frames[i]["actors"].get(aname) if i < len(frames) else None
+        if st and _hole_depth(st) > HOLE_DEPTH_MIN:
+            run.append(i)
+            continue
+        if run and (len(run) >= 0.25 * data["fps"] or run[0] == 0 or run[-1] == len(frames) - 1):
+            keep.update(run)
+        run = []
+    return keep
+
+
+SUNK = {}         # actor -> set of frame indexes with a pit
 
 
 def _make_hole(aname):
@@ -374,7 +400,8 @@ def _make_hole(aname):
 
 
 for aname in rigs:
-    if any(fr["actors"].get(aname, {}).get("loc", (0, 0, 0))[2] < -0.08 for fr in frames):
+    SUNK[aname] = _sunk_frames(aname)
+    if SUNK[aname]:
         _make_hole(aname)
 
 GROUND = {}      # (round x, round y) -> top of the floor there (sidewalks and paths sit above z = 0)
@@ -580,8 +607,8 @@ def _apply_frame(scn, *_):
                 o.hide_render = not show
         if name in HOLES:
             root, objs = HOLES[name]
-            depth = -st["loc"][2]
-            show = vis and depth > 0.08
+            depth = _hole_depth(st)
+            show = vis and i in SUNK[name]
             for o in objs:
                 o.hide_render = not show
             if show:
@@ -609,7 +636,7 @@ HOLE_Z = {}                         # (actor, frame) -> floor height under that 
 for _fi, _fr in enumerate(frames):
     for _n in HOLES:
         _st = _fr["actors"].get(_n)
-        if _st and _st["loc"][2] < -0.08:
+        if _st and _fi in SUNK[_n]:
             HOLE_Z[(_n, _fi + 1)] = _ground_z(_st["loc"][0], _st["loc"][1])
 bpy.app.handlers.frame_change_pre.append(_apply_frame)
 
