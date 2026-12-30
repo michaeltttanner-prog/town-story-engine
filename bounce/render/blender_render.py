@@ -337,6 +337,13 @@ HOLES = {}
 HOLE_DEPTH_MIN = 0.28   # studs below the floor before a pit shows: a running foot dips up to ~0.23 for a frame
 
 
+def _hole_depth(st):
+    """How far a character has really sunk. Sitting on the floor also lowers the body (legs folded forward,
+    hips about 1.5 studs down): that part is not sinking."""
+    bend = min(abs(st.get("joints", {}).get(leg, (0.0,))[0]) for leg in ("Left Leg", "Right Leg"))
+    return -st["loc"][2] - 1.5 * (1.0 - max(0.0, math.cos(min(bend, math.pi / 2))))
+
+
 def _make_hole(aname):
     import random as _r
     rng = _r.Random(hash(aname) & 0xffff)
@@ -375,7 +382,7 @@ def _make_hole(aname):
 
 
 for aname in rigs:
-    if any(fr["actors"].get(aname, {}).get("loc", (0, 0, 0))[2] < -HOLE_DEPTH_MIN for fr in frames):
+    if any(aname in fr["actors"] and _hole_depth(fr["actors"][aname]) > HOLE_DEPTH_MIN for fr in frames):
         _make_hole(aname)
 
 GROUND = {}      # (round x, round y) -> top of the floor there (sidewalks and paths sit above z = 0)
@@ -581,7 +588,7 @@ def _apply_frame(scn, *_):
                 o.hide_render = not show
         if name in HOLES:
             root, objs = HOLES[name]
-            depth = -st["loc"][2]
+            depth = _hole_depth(st)
             show = vis and depth > HOLE_DEPTH_MIN
             for o in objs:
                 o.hide_render = not show
@@ -610,7 +617,7 @@ HOLE_Z = {}                         # (actor, frame) -> floor height under that 
 for _fi, _fr in enumerate(frames):
     for _n in HOLES:
         _st = _fr["actors"].get(_n)
-        if _st and _st["loc"][2] < -HOLE_DEPTH_MIN:
+        if _st and _hole_depth(_st) > HOLE_DEPTH_MIN:
             HOLE_Z[(_n, _fi + 1)] = _ground_z(_st["loc"][0], _st["loc"][1])
 bpy.app.handlers.frame_change_pre.append(_apply_frame)
 
