@@ -99,6 +99,12 @@ def elevenlabs(text, voice, speed, out_dir):
 PROVIDERS = dict(edge=edge, kokoro=kokoro, elevenlabs=elevenlabs)
 
 
+def _clear(out_dir):
+    for old in ("vo_raw.mp3", "vo_raw.wav"):
+        if os.path.exists(os.path.join(out_dir, old)):
+            os.remove(os.path.join(out_dir, old))
+
+
 def make(clip, provider=None, voice=None, speed=None):
     cfg = settings.load()["voice"]
     provider = provider or cfg.get("provider", "edge")
@@ -106,9 +112,7 @@ def make(clip, provider=None, voice=None, speed=None):
     text = open(os.path.join(clip, "script.txt"), encoding="utf8").read().strip()
     out_dir = os.path.join(clip, "audio")
     os.makedirs(out_dir, exist_ok=True)
-    for old in ("vo_raw.mp3", "vo_raw.wav"):
-        if os.path.exists(os.path.join(out_dir, old)):
-            os.remove(os.path.join(out_dir, old))
+    _clear(out_dir)
     order = [provider] + [p for p in ("edge", "kokoro") if p != provider]
     for i, p in enumerate(order):
         v = (voice or cfg.get(p + "_voice")) if i == 0 else cfg.get(p + "_voice")
@@ -119,6 +123,7 @@ def make(clip, provider=None, voice=None, speed=None):
             return path
         except Exception as e:  # noqa: BLE001  (try the next free one)
             print("the %s voice did not work: %s" % (p, e))
+            _clear(out_dir)  # a failed try can leave an empty or half-made file behind
     sys.exit("No voice could be made. Check your internet, or record yourself and save it as "
              + os.path.join(out_dir, "vo_raw.mp3"))
 
