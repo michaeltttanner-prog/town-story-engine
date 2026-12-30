@@ -344,6 +344,24 @@ def _hole_depth(st):
     return -st["loc"][2] - 1.5 * (1.0 - max(0.0, math.cos(min(bend, math.pi / 2))))
 
 
+def _sunk_frames(aname):
+    """Frame indexes where this character stands in a pit. A dip shorter than 0.25 s (the crouch before a jump,
+    a landing) is not a pit, unless it touches the start or end of the scene."""
+    keep, run = set(), []
+    for i in range(len(frames) + 1):
+        st = frames[i]["actors"].get(aname) if i < len(frames) else None
+        if st and _hole_depth(st) > HOLE_DEPTH_MIN:
+            run.append(i)
+            continue
+        if run and (len(run) >= 0.25 * data["fps"] or run[0] == 0 or run[-1] == len(frames) - 1):
+            keep.update(run)
+        run = []
+    return keep
+
+
+SUNK = {}         # actor -> set of frame indexes with a pit
+
+
 def _make_hole(aname):
     import random as _r
     rng = _r.Random(hash(aname) & 0xffff)
@@ -382,7 +400,8 @@ def _make_hole(aname):
 
 
 for aname in rigs:
-    if any(aname in fr["actors"] and _hole_depth(fr["actors"][aname]) > HOLE_DEPTH_MIN for fr in frames):
+    SUNK[aname] = _sunk_frames(aname)
+    if SUNK[aname]:
         _make_hole(aname)
 
 GROUND = {}      # (round x, round y) -> top of the floor there (sidewalks and paths sit above z = 0)
@@ -589,7 +608,7 @@ def _apply_frame(scn, *_):
         if name in HOLES:
             root, objs = HOLES[name]
             depth = _hole_depth(st)
-            show = vis and depth > HOLE_DEPTH_MIN
+            show = vis and i in SUNK[name]
             for o in objs:
                 o.hide_render = not show
             if show:
@@ -617,7 +636,7 @@ HOLE_Z = {}                         # (actor, frame) -> floor height under that 
 for _fi, _fr in enumerate(frames):
     for _n in HOLES:
         _st = _fr["actors"].get(_n)
-        if _st and _hole_depth(_st) > HOLE_DEPTH_MIN:
+        if _st and _fi in SUNK[_n]:
             HOLE_Z[(_n, _fi + 1)] = _ground_z(_st["loc"][0], _st["loc"][1])
 bpy.app.handlers.frame_change_pre.append(_apply_frame)
 
